@@ -6,6 +6,8 @@
 // - A / Z:  Rotate the boom (arm) up/down
 // - Q / E:  Move the hook up/down on the cable
 // - W / X:  Rotate the wheels
+// - P:      Pick up / Load cargo (when hook is near box)
+// - O:      Drop / Unload cargo
 // - B:      Reset to base position
 // - Esc:    Quit the application
 
@@ -41,6 +43,12 @@ struct InputState {
     float wheelRot = 0.0f;
     float boomAngle = 35.0f;    // Boom rotation angle
     float hookDrop = 0.3f;      // How far the hook has dropped
+};
+
+// Cargo state
+struct CargoState {
+    vec2 pos{ 0.6f, -0.56f };   // Box position on ground
+    bool loaded = false;        // Is cargo attached to hook?
 };
 
 // Reads a text file into a string
@@ -186,6 +194,8 @@ int main() {
     vec3 outline(0.05f, 0.05f, 0.05f);
 
     InputState state;
+    CargoState cargo;
+    bool pKeyWasPressed = false, oKeyWasPressed = false; // For single press detection
     float lastTime = (float)glfwGetTime();
 
     while (!glfwWindowShouldClose(window)) {
@@ -223,7 +233,7 @@ int main() {
         if (glfwGetKey(window, GLFW_KEY_X)) state.wheelRot -= 180.0f * dt;
 
         // Reset
-        if (glfwGetKey(window, GLFW_KEY_B)) state = InputState();
+        if (glfwGetKey(window, GLFW_KEY_B)) { state = InputState(); cargo = CargoState(); }
 
         // Clear screen with gradient sky
         glClearColor(0.55f, 0.78f, 0.95f, 1.0f);
@@ -295,6 +305,34 @@ int main() {
         drawPart(prog, quadLoop, hookMat, {0, 0, 0}, {0.045f, 0.035f}, 0, outline);
         drawPart(prog, hook, hookMat, {0, -0.018f, 0}, {1.2f, 1.2f}, 0, {0.25f,0.25f,0.28f});
 
+        // Calculate hook world position for cargo interaction
+        // Use the actual transform to get accurate position
+        float boomRad = radians(state.boomAngle);
+        float boomTipX = 0.14f + (boomLen + 0.015f) * cos(boomRad);
+        float boomTipY = bodyH * 0.90f + (boomLen + 0.015f) * sin(boomRad);
+        vec2 hookWorld;
+        hookWorld.x = state.pos.x + boomTipX * state.scale;
+        hookWorld.y = state.pos.y + (boomTipY - state.hookDrop) * state.scale;
+
+        // --- CARGO LOADING/UNLOADING LOGIC ---
+        float pickupDist = 0.20f; // Distance threshold to pick up (increased for easier pickup)
+        bool pKeyPressed = glfwGetKey(window, GLFW_KEY_P) == GLFW_PRESS;
+        bool oKeyPressed = glfwGetKey(window, GLFW_KEY_O) == GLFW_PRESS;
+
+        // P key: Load cargo if hook is near and cargo not loaded
+        if (pKeyPressed && !pKeyWasPressed && !cargo.loaded) {
+            float dist = length(hookWorld - cargo.pos);
+            if (dist < pickupDist) cargo.loaded = true;
+        }
+        // O key: Unload/drop cargo at current hook position
+        if (oKeyPressed && !oKeyWasPressed && cargo.loaded) {
+            cargo.pos = hookWorld;
+            cargo.pos.y = -0.56f; // Drop to ground level
+            cargo.loaded = false;
+        }
+        pKeyWasPressed = pKeyPressed;
+        oKeyWasPressed = oKeyPressed;
+
         // --- WHEELS (enhanced with better details) ---
         float wheelR = 0.075f;
         float wheelY = -bodyH*0.5f - wheelR*0.45f;
@@ -329,6 +367,21 @@ int main() {
         // Exhaust pipe on cab
         drawPart(prog, quad, crane, {-0.08f, bodyH*1.35f, 0}, {0.02f, 0.10f}, 0, {0.25f,0.25f,0.28f});
         drawPart(prog, quadLoop, crane, {-0.08f, bodyH*1.35f, 0}, {0.02f, 0.10f}, 0, outline);
+
+        // --- CARGO BOX ---
+        vec3 crateColor(0.6f, 0.35f, 0.18f);
+        vec3 crateStripe(0.5f, 0.28f, 0.12f);
+        if (cargo.loaded) {
+            // Draw attached to hook
+            drawPart(prog, quad, hookMat, {0, -0.08f, 0}, {0.10f, 0.07f}, 0, crateColor);
+            drawPart(prog, quadLoop, hookMat, {0, -0.08f, 0}, {0.10f, 0.07f}, 0, outline);
+            drawPart(prog, quad, hookMat, {0, -0.08f, 0}, {0.08f, 0.012f}, 0, crateStripe);
+        } else {
+            // Draw on ground
+            drawPart(prog, quad, identity, {cargo.pos.x, cargo.pos.y, 0}, {0.10f, 0.07f}, 0, crateColor);
+            drawPart(prog, quadLoop, identity, {cargo.pos.x, cargo.pos.y, 0}, {0.10f, 0.07f}, 0, outline);
+            drawPart(prog, quad, identity, {cargo.pos.x, cargo.pos.y, 0}, {0.08f, 0.012f}, 0, crateStripe);
+        }
 
         glfwSwapBuffers(window);
         glfwPollEvents();
