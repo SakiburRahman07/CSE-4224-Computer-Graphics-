@@ -225,85 +225,110 @@ int main() {
         // Reset
         if (glfwGetKey(window, GLFW_KEY_B)) state = InputState();
 
-        // Clear screen with sky color
-        glClearColor(0.85f, 0.90f, 0.92f, 1.0f);
+        // Clear screen with gradient sky
+        glClearColor(0.55f, 0.78f, 0.95f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
 
         mat4 identity(1.0f);
 
-        // Ground
-        drawPart(prog, quad, identity, {0,-0.85f,0}, {2.5f, 0.3f}, 0, {0.35f,0.38f,0.35f});
+        // Sky gradient background
+        drawPart(prog, quad, identity, {0, 0.3f, 0}, {3.0f, 1.5f}, 0, {0.45f,0.70f,0.92f}, {0.85f,0.92f,0.98f}, 1.0f, 1.0f);
+
+        // Ground with grass texture feel
+        drawPart(prog, quad, identity, {0,-0.78f,0}, {3.0f, 0.5f}, 0, {0.28f,0.45f,0.25f}, {0.35f,0.52f,0.30f}, 1.0f, 0.5f);
+        drawPart(prog, quad, identity, {0,-0.95f,0}, {3.0f, 0.15f}, 0, {0.22f,0.18f,0.14f}); // Dirt edge
 
         // === CRANE HIERARCHICAL TRANSFORM ===
         mat4 crane = translate(identity, vec3(state.pos, 0.0f));
         crane = rotate(crane, radians(state.rot), vec3(0,0,1));
         crane = scale(crane, vec3(state.scale));
 
-        // --- TRUCK BODY ---
-        float bodyW = 0.50f, bodyH = 0.12f;
-        drawPart(prog, quad, crane, {0.05f, 0.0f, 0}, {bodyW, bodyH}, 0, yellow);
+        // Shadow beneath crane
+        drawPart(prog, quad, crane, {0.05f, -0.18f, 0}, {0.65f, 0.04f}, 0, {0.1f,0.1f,0.1f}, vec3(0), 0.3f);
+
+        // --- TRUCK BODY (with gradient) ---
+        float bodyW = 0.52f, bodyH = 0.13f;
+        drawPart(prog, quad, crane, {0.05f, 0.0f, 0}, {bodyW, bodyH}, 0, yellow, {0.98f,0.85f,0.20f}, 1.0f, 0.8f);
         drawPart(prog, quadLoop, crane, {0.05f, 0.0f, 0}, {bodyW, bodyH}, 0, outline);
+        // Body highlight strip
+        drawPart(prog, quad, crane, {0.05f, bodyH*0.35f, 0}, {bodyW*0.95f, 0.015f}, 0, {1.0f,0.95f,0.5f});
 
-        // --- CAB (front cabin) ---
-        float cabW = 0.18f, cabH = 0.16f;
-        drawPart(prog, quad, crane, {-0.18f, bodyH*0.65f, 0}, {cabW, cabH}, 0, yellow);
-        drawPart(prog, quadLoop, crane, {-0.18f, bodyH*0.65f, 0}, {cabW, cabH}, 0, outline);
+        // --- CAB (front cabin with gradient) ---
+        float cabW = 0.20f, cabH = 0.18f;
+        drawPart(prog, quad, crane, {-0.17f, bodyH*0.70f, 0}, {cabW, cabH}, 0, yellow, {0.98f,0.88f,0.25f}, 1.0f, 0.6f);
+        drawPart(prog, quadLoop, crane, {-0.17f, bodyH*0.70f, 0}, {cabW, cabH}, 0, outline);
         
-        // Cab window
-        drawPart(prog, quad, crane, {-0.16f, bodyH*0.85f, 0}, {cabW*0.6f, cabH*0.45f}, 0, {0.15f,0.25f,0.35f});
-        drawPart(prog, quadLoop, crane, {-0.16f, bodyH*0.85f, 0}, {cabW*0.6f, cabH*0.45f}, 0, outline);
+        // Cab window (glass effect)
+        drawPart(prog, quad, crane, {-0.15f, bodyH*0.95f, 0}, {cabW*0.65f, cabH*0.50f}, 0, {0.3f,0.5f,0.7f}, {0.5f,0.7f,0.85f}, 0.85f, 0.5f);
+        drawPart(prog, quadLoop, crane, {-0.15f, bodyH*0.95f, 0}, {cabW*0.65f, cabH*0.50f}, 0, outline);
+        // Window glare
+        drawPart(prog, quad, crane, {-0.17f, bodyH*1.05f, 0}, {cabW*0.25f, cabH*0.12f}, -15, {1.0f,1.0f,1.0f}, vec3(0), 0.4f);
 
-        // --- BASE PLATFORM (where boom attaches) ---
-        drawPart(prog, quad, crane, {0.12f, bodyH*0.75f, 0}, {0.18f, 0.10f}, 0, darkYellow);
-        drawPart(prog, quadLoop, crane, {0.12f, bodyH*0.75f, 0}, {0.18f, 0.10f}, 0, outline);
+        // --- BASE PLATFORM (turntable) ---
+        drawPart(prog, quad, crane, {0.14f, bodyH*0.78f, 0}, {0.20f, 0.12f}, 0, darkYellow, yellow, 1.0f, 0.5f);
+        drawPart(prog, quadLoop, crane, {0.14f, bodyH*0.78f, 0}, {0.20f, 0.12f}, 0, outline);
 
         // --- BOOM ARM (rotates independently) ---
-        mat4 boomBase = translate(crane, vec3(0.12f, bodyH*0.85f, 0.0f));
+        mat4 boomBase = translate(crane, vec3(0.14f, bodyH*0.90f, 0.0f));
         boomBase = rotate(boomBase, radians(state.boomAngle), vec3(0,0,1));
 
-        float boomLen = 0.55f, boomH = 0.06f;
-        drawPart(prog, quad, boomBase, {boomLen*0.5f, 0, 0}, {boomLen, boomH}, 0, yellow);
+        float boomLen = 0.58f, boomH = 0.065f;
+        // Boom main body with gradient
+        drawPart(prog, quad, boomBase, {boomLen*0.5f, 0, 0}, {boomLen, boomH}, 0, yellow, {1.0f,0.92f,0.35f}, 1.0f, 0.6f);
         drawPart(prog, quadLoop, boomBase, {boomLen*0.5f, 0, 0}, {boomLen, boomH}, 0, outline);
+        // Boom center stripe (lattice pattern hint)
+        drawPart(prog, quad, boomBase, {boomLen*0.5f, 0, 0}, {boomLen*0.92f, boomH*0.25f}, 0, darkYellow);
 
-        // Boom tip details
-        drawPart(prog, quad, boomBase, {boomLen + 0.02f, 0, 0}, {0.04f, boomH*0.8f}, 0, darkYellow);
+        // Boom tip pulley
+        drawPart(prog, circle, boomBase, {boomLen + 0.015f, 0, 0}, {0.04f, 0.04f}, 0, darkGray);
+        drawPart(prog, circleLoop, boomBase, {boomLen + 0.015f, 0, 0}, {0.04f, 0.04f}, 0, outline);
 
         // --- CABLE AND HOOK (moves independently) ---
-        mat4 hookBase = translate(boomBase, vec3(boomLen, 0, 0));
+        mat4 hookBase = translate(boomBase, vec3(boomLen + 0.015f, 0, 0));
         
-        // Cable (vertical line from boom tip)
-        drawPart(prog, line, hookBase, {0, 0, 0}, {1.0f, state.hookDrop}, 0, gray);
+        // Cable
+        drawPart(prog, line, hookBase, {0, 0, 0}, {1.0f, state.hookDrop}, 0, {0.2f,0.2f,0.22f});
         
-        // Hook at end of cable
+        // Hook block at end of cable
         mat4 hookMat = translate(hookBase, vec3(0, -state.hookDrop, 0));
-        drawPart(prog, quad, hookMat, {0, 0, 0}, {0.04f, 0.03f}, 0, darkGray);
-        drawPart(prog, hook, hookMat, {0, -0.015f, 0}, {1.0f, 1.0f}, 0, darkGray);
+        drawPart(prog, quad, hookMat, {0, 0, 0}, {0.045f, 0.035f}, 0, darkGray);
+        drawPart(prog, quadLoop, hookMat, {0, 0, 0}, {0.045f, 0.035f}, 0, outline);
+        drawPart(prog, hook, hookMat, {0, -0.018f, 0}, {1.2f, 1.2f}, 0, {0.25f,0.25f,0.28f});
 
-        // --- WHEELS (6 wheels: 2 front, 4 rear) ---
-        float wheelR = 0.07f;
-        float wheelY = -bodyH*0.5f - wheelR*0.5f;
+        // --- WHEELS (enhanced with better details) ---
+        float wheelR = 0.075f;
+        float wheelY = -bodyH*0.5f - wheelR*0.45f;
+
+        // Draw wheel helper lambda
+        auto drawWheel = [&](float wx) {
+            // Tire (outer)
+            drawPart(prog, circle, crane, {wx, wheelY, 0}, {wheelR*2.1f, wheelR*2.1f}, 0, {0.12f,0.12f,0.12f});
+            drawPart(prog, circleLoop, crane, {wx, wheelY, 0}, {wheelR*2.1f, wheelR*2.1f}, 0, outline);
+            // Tire tread ring
+            drawPart(prog, circleLoop, crane, {wx, wheelY, 0}, {wheelR*1.85f, wheelR*1.85f}, 0, {0.08f,0.08f,0.08f});
+            // Rim (metallic look)
+            drawPart(prog, circle, crane, {wx, wheelY, 0}, {wheelR*1.25f, wheelR*1.25f}, 0, {0.55f,0.55f,0.58f});
+            drawPart(prog, circleLoop, crane, {wx, wheelY, 0}, {wheelR*1.25f, wheelR*1.25f}, 0, {0.35f,0.35f,0.38f});
+            // Hub cap
+            drawPart(prog, circle, crane, {wx, wheelY, 0}, {wheelR*0.5f, wheelR*0.5f}, 0, {0.70f,0.70f,0.72f});
+            // Spokes (rotate with wheel)
+            drawPart(prog, quad, crane, {wx, wheelY, 0}, {wheelR*1.1f, wheelR*0.12f}, state.wheelRot, {0.45f,0.45f,0.48f});
+            drawPart(prog, quad, crane, {wx, wheelY, 0}, {wheelR*1.1f, wheelR*0.12f}, state.wheelRot+90, {0.45f,0.45f,0.48f});
+        };
 
         // Front wheel
-        vec2 frontWheel(-0.22f, wheelY);
-        drawPart(prog, circle, crane, {frontWheel.x, frontWheel.y, 0}, {wheelR*2, wheelR*2}, 0, black);
-        drawPart(prog, circleLoop, crane, {frontWheel.x, frontWheel.y, 0}, {wheelR*2, wheelR*2}, 0, outline);
-        drawPart(prog, circle, crane, {frontWheel.x, frontWheel.y, 0}, {wheelR*1.2f, wheelR*1.2f}, 0, gray);
-        drawPart(prog, quad, crane, {frontWheel.x, frontWheel.y, 0}, {wheelR*1.5f, wheelR*0.15f}, state.wheelRot, darkGray);
-        drawPart(prog, quad, crane, {frontWheel.x, frontWheel.y, 0}, {wheelR*1.5f, wheelR*0.15f}, state.wheelRot+90, darkGray);
+        drawWheel(-0.22f);
+        // Rear wheels (dual axle)
+        drawWheel(0.13f);
+        drawWheel(0.27f);
 
-        // Rear wheels (4 wheels in dual config)
-        float rearX[] = {0.12f, 0.26f};
-        for (float rx : rearX) {
-            drawPart(prog, circle, crane, {rx, wheelY, 0}, {wheelR*2, wheelR*2}, 0, black);
-            drawPart(prog, circleLoop, crane, {rx, wheelY, 0}, {wheelR*2, wheelR*2}, 0, outline);
-            drawPart(prog, circle, crane, {rx, wheelY, 0}, {wheelR*1.2f, wheelR*1.2f}, 0, gray);
-            drawPart(prog, quad, crane, {rx, wheelY, 0}, {wheelR*1.5f, wheelR*0.15f}, state.wheelRot, darkGray);
-            drawPart(prog, quad, crane, {rx, wheelY, 0}, {wheelR*1.5f, wheelR*0.15f}, state.wheelRot+90, darkGray);
-        }
-
-        // --- SUPPORT STRUTS (between body and boom base) ---
-        drawPart(prog, quad, crane, {0.04f, bodyH*0.38f, 0}, {0.02f, 0.12f}, 15, darkYellow);
-        drawPart(prog, quad, crane, {0.20f, bodyH*0.38f, 0}, {0.02f, 0.12f}, -15, darkYellow);
+        // --- SUPPORT STRUTS ---
+        drawPart(prog, quad, crane, {0.06f, bodyH*0.40f, 0}, {0.025f, 0.14f}, 12, darkYellow);
+        drawPart(prog, quad, crane, {0.22f, bodyH*0.40f, 0}, {0.025f, 0.14f}, -12, darkYellow);
+        
+        // Exhaust pipe on cab
+        drawPart(prog, quad, crane, {-0.08f, bodyH*1.35f, 0}, {0.02f, 0.10f}, 0, {0.25f,0.25f,0.28f});
+        drawPart(prog, quadLoop, crane, {-0.08f, bodyH*1.35f, 0}, {0.02f, 0.10f}, 0, outline);
 
         glfwSwapBuffers(window);
         glfwPollEvents();
